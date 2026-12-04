@@ -1,7 +1,6 @@
 services:
   app:
     image: laravel-rust-app:latest
-    env_file: .env                     # variables de la app (el proyecto no trae el suyo)
     build:
       context: .
       dockerfile: Dockerfile
@@ -10,15 +9,14 @@ services:
         GID: ${USER_GID:-1000}
     container_name: laravel-rust-app
     restart: ${RESTART_POLICY:-no}
+    env_file: .env
     command: laravel dev
-    # nginx comparte esta red, así que los puertos se publican aquí
-    ports:
-      - "${NGINX_PORT:-80}:80"         # web (la atiende nginx)
-      - "5173:5174"                    # Vite (opcional, solo desarrollo)
     volumes:
       - ./laravel-rust:/var/www/html
-      - rust_cargo_home:/home/appuser/.cargo
-      - rust_cargo_target:/home/appuser/target
+    expose:
+      - "8000"
+    ports:
+      - "5173:5173" # Vite dev server
     depends_on:
       db:
         condition: service_healthy
@@ -31,15 +29,17 @@ services:
     image: nginx:1.29.1
     container_name: laravel-rust-nginx
     restart: ${RESTART_POLICY:-no}
-    network_mode: "service:app"        # misma red que app: ve su 127.0.0.1:8000
+    ports:
+      - "${NGINX_PORT:-80}:80"
     environment:
-      NGINX_PORT: 80
-      APP_HOST: 127.0.0.1
+      APP_HOST: app
       APP_PORT: 8000
     volumes:
       - ./nginx/default.conf:/etc/nginx/templates/default.conf.template:ro
     depends_on:
       - app
+    networks:
+      - laravel-rust-net
 
   db:
     image: postgres:17-alpine
@@ -53,7 +53,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - rust_postgres_data:/var/lib/postgresql/data
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s
@@ -70,7 +70,7 @@ services:
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     volumes:
-      - rust_redis_data:/data
+      - redis_data:/data
     healthcheck:
       test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
       interval: 5s
@@ -80,10 +80,8 @@ services:
       - laravel-rust-net
 
 volumes:
-  rust_cargo_home:
-  rust_cargo_target:
-  rust_postgres_data:
-  rust_redis_data:
+  postgres_data:
+  redis_data:
 
 networks:
   laravel-rust-net:

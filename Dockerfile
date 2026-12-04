@@ -28,7 +28,6 @@ ARG UID=1000
 ARG GID=1000
 
 RUN groupadd -g ${GID} appuser && useradd -u ${UID} -g ${GID} -m appuser \
-    && mkdir -p /home/appuser/.cargo /home/appuser/target \
     && chown -R appuser:appuser /var/www/html /home/appuser
 
 RUN apt-get update \
@@ -44,10 +43,10 @@ RUN apt-get update \
 
 USER appuser
 
-# Cargo y target fuera del proyecto (van en volúmenes nombrados)
-ENV CARGO_HOME=/home/appuser/.cargo \
-    CARGO_TARGET_DIR=/home/appuser/target \
-    PATH="/home/appuser/.laravel/bin:/home/appuser/.cargo/bin:/usr/local/cargo/bin:${PATH}"
+# Cargo y target dentro del proyecto para verlos desde el explorador
+ENV CARGO_HOME=/var/www/html/.cargo-home \
+    CARGO_TARGET_DIR=/var/www/html/target \
+    PATH="/home/appuser/.laravel/bin:/var/www/html/.cargo-home/bin:/usr/local/cargo/bin:${PATH}"
 
 # Laravel CLI (instalador oficial)
 RUN curl -fsSL https://laravel.com/install.sh | sh
